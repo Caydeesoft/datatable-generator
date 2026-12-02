@@ -3,59 +3,49 @@
 namespace App\Http\Datatables;
 
 use App\Models\{{ model }};
-
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class {{ class }}
 {
+    /**
+     * Sortable columns, in the order the table shows them.
+     *
+     * @var array<int, string>
+     */
+    public array $columns = ['id'];
 
-
-    public array $columns = [];
-
-    public function data($request): array
+    public function data(Request $request): JsonResponse
     {
-        $columns       = $this->columns;
-        $totalData     = {{ model }}::count();
+        $totalData = {{ model }}::count();
         $totalFiltered = $totalData;
 
-        $limit = $request->input('length');
-        $start = $request->input('start');
-        $order = $columns[$request->input('order.0.column')];
-        $dir   = $request->input('order.0.dir');
+        $limit = (int) $request->input('length', 10);
+        $start = (int) $request->input('start', 0);
+        $order = $this->columns[(int) $request->input('order.0.column')] ?? 'id';
+        $dir = $request->input('order.0.dir') === 'desc' ? 'desc' : 'asc';
 
         $query = {{ model }}::query();
 
-        if (!empty($request->input('search.value')))
-        {
+        if (! empty($request->input('search.value'))) {
             $search = $request->input('search.value');
 
-            $query->where(function ($q) use ($search)
-            {
+            $query->where(function ($q) use ($search) {
 {{ search_conditions }}
             });
 
             $totalFiltered = $query->count();
         }
 
-        $posts = $query
+        $rows = $query
             ->offset($start)
             ->limit($limit)
             ->orderBy($order, $dir)
-            ->get();
+            ->get()
+            ->map(fn ({{ model }} $row): array => [
+                'id' => $row->id,
+            ]);
 
-        $data = [];
-
-        foreach ($posts as $post)
-        {
-            $nestedData['id'] = $post->id;
-
-            $data[] = $nestedData;
-        }
-
-        return [
-            'draw'            => (int) $request->input('draw'),
-            'recordsTotal'    => $totalData,
-            'recordsFiltered' => $totalFiltered,
-            'data'            => $data,
-        ];
+        return response()->datatable($totalData, $totalFiltered, $rows);
     }
 }

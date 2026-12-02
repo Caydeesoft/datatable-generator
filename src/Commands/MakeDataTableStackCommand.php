@@ -34,7 +34,7 @@
 						?: Str::kebab($name) . '-table';
 					
 					$route = $this->option('route')
-						?: 'backend.' . Str::snake($name) . '.datatable';
+						?: Str::plural(Str::kebab($name)) . '.datatable'; // matches Route::resourceWithDatatable()
 					
 					$columns = array_values($this->option('columns') ?: []);
 					
